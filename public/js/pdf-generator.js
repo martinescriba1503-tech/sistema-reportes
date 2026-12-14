@@ -143,24 +143,24 @@ class IndustracPdfGenerator {
     doc.setTextColor(...this.colors.white);
     doc.text('REPORTE TÉCNICO DE MANTENIMIENTO DE COMPRESOR', margin + 6, currentY + 7.5);
 
-    // Número de reporte y Estado
-    const validReportNumber = (report.reportNumber && report.reportNumber !== 'AUTO') ? report.reportNumber : 'REP-2026-0001';
-    const reportNumText = `N° ${validReportNumber}`;
-    doc.setFontSize(10);
-    doc.text(reportNumText, pageWidth - margin - 38, currentY + 7.5);
+    // Número correlativo del reporte (reemplaza el antiguo cuadro de estado)
+    const validReportNumber = (report.reportNumber && report.reportNumber !== 'AUTO')
+      ? String(report.reportNumber).trim()
+      : '00245';
 
-    // Badge de estado
-    const status = report.status || 'Finalizado';
-    let badgeColor = this.colors.success;
-    if (status === 'Borrador') badgeColor = [245, 158, 11];
-    if (status === 'Pendiente de revisión') badgeColor = this.colors.accent;
-
-    doc.setFillColor(...badgeColor);
-    doc.roundedRect(pageWidth - margin - 34, currentY + 2.5, 32, 7, 1.5, 1.5, 'F');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7);
+    doc.setFontSize(9.5);
+    const numBoxWidth = Math.max(26, doc.getTextWidth(validReportNumber) + 8);
+    const numBoxX = pageWidth - margin - 2 - numBoxWidth;
+
+    doc.setFillColor(...this.colors.accent);
+    doc.roundedRect(numBoxX, currentY + 2.2, numBoxWidth, 7.6, 1.5, 1.5, 'F');
+
     doc.setTextColor(...this.colors.white);
-    doc.text(status.toUpperCase(), pageWidth - margin - 18, currentY + 7, { align: 'center' });
+    doc.text(validReportNumber, numBoxX + numBoxWidth / 2, currentY + 7.3, { align: 'center' });
+
+    doc.setFontSize(10);
+    doc.text('N°', numBoxX - 2.5, currentY + 7.4, { align: 'right' });
 
     currentY += 15;
 
@@ -707,7 +707,7 @@ class IndustracPdfGenerator {
       doc.setFontSize(6.8);
       doc.setTextColor(...this.colors.textMuted);
       const emissionDate = report.date || (typeof getLocalDateString === 'function' ? getLocalDateString() : new Date().toLocaleDateString('en-CA'));
-      const validReportNumber = (report.reportNumber && report.reportNumber !== 'AUTO') ? report.reportNumber : 'REP-2026-0001';
+      const validReportNumber = (report.reportNumber && report.reportNumber !== 'AUTO') ? report.reportNumber : '00245';
       doc.text(
         `INDUSTRAC S.A.C. | Reporte N° ${validReportNumber} | Emisión: ${emissionDate}`,
         margin,

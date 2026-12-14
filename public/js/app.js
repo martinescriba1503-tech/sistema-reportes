@@ -2699,6 +2699,7 @@ class IndustracApp {
       this.reportData.id = savedReport.id;
       if (savedReport.reportNumber) {
         this.reportData.reportNumber = savedReport.reportNumber;
+        if (manualNumInput) manualNumInput.value = savedReport.reportNumber;
       }
 
       // 4. Limpiar borrador local tras confirmación de guardado oficial en servidor
@@ -2819,7 +2820,7 @@ class IndustracApp {
     const tabBtn = document.getElementById('btn-modal-open-tab');
     const iframe = document.getElementById('pdf-download-iframe');
 
-    const repNum = this.reportData.reportNumber || 'REP-2026';
+    const repNum = this.reportData.reportNumber || '00245';
     const clientName = this.reportData.client || 'Sin Cliente';
 
     if (sub) {
@@ -2879,7 +2880,19 @@ class IndustracApp {
     try {
       this.syncFormToState();
       this.showToast('Preparando vista previa del PDF...', 'info');
-      const doc = await this.pdfGen.generatePdf(this.reportData);
+      let previewReport = this.reportData;
+      if (!previewReport.reportNumber || previewReport.reportNumber === 'AUTO') {
+        try {
+          const res = await this.fetchWithAuth('/api/next-report-number?peek=true');
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.reportNumber) {
+              previewReport = { ...this.reportData, reportNumber: data.reportNumber };
+            }
+          }
+        } catch (e) { }
+      }
+      const doc = await this.pdfGen.generatePdf(previewReport);
       const pdfBlob = doc.output('blob');
       const blobUrl = URL.createObjectURL(pdfBlob);
 

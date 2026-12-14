@@ -642,6 +642,40 @@ async function updateReportDriveUrls(id, pdfDriveUrl, pdfDriveDownloadUrl) {
 // NUMERACIÓN ATÓMICA DE REPORTES MEDIANTE FUNCIÓN POSTGRESQL
 // ----------------------------------------------------------------------------
 
+const MIN_REPORT_SEQUENCE = 245;
+
+function extractSequenceNumber(rawValue) {
+  const match = String(rawValue || '').match(/(\d+)$/);
+  return match ? parseInt(match[1], 10) : 0;
+}
+
+function formatCorrelativeNumber(seq) {
+  return String(seq).padStart(5, '0');
+}
+
+async function ensureMinimumCounterSequence(sb) {
+  const { data: counters } = await sb
+    .from('report_counters')
+    .select('year, last_sequence')
+    .eq('prefix', 'REP');
+
+  const maxCounterSeq = Array.isArray(counters)
+    ? counters.reduce((max, row) => Math.max(max, Number(row.last_sequence) || 0), 0)
+    : 0;
+
+  const targetBase = Math.max(MIN_REPORT_SEQUENCE - 1, maxCounterSeq);
+  const currentYear = new Date().getFullYear();
+
+  await sb
+    .from('report_counters')
+    .update({ last_sequence: targetBase, updated_at: new Date().toISOString() })
+    .eq('prefix', 'REP')
+    .eq('year', currentYear)
+    .lt('last_sequence', targetBase);
+
+  return targetBase;
+}
+
 async function getNextReportNumber(peekOnly = false) {
   const sb = getClientOrThrow();
   if (peekOnly) {
@@ -652,7 +686,12 @@ async function getNextReportNumber(peekOnly = false) {
       console.error('[Supabase RPC] Error al consultar correlativo:', error.message);
       throw error;
     }
-    return data;
+    let seq = extractSequenceNumber(data);
+    if (seq < MIN_REPORT_SEQUENCE) {
+      const targetBase = await ensureMinimumCounterSequence(sb);
+      seq = targetBase + 1;
+    }
+    return formatCorrelativeNumber(seq);
   }
 
   let attempts = 0;
@@ -666,17 +705,26 @@ async function getNextReportNumber(peekOnly = false) {
       throw error;
     }
 
+    const seq = extractSequenceNumber(data);
+    if (seq < MIN_REPORT_SEQUENCE) {
+      await ensureMinimumCounterSequence(sb);
+      continue;
+    }
+
+    const formatted = formatCorrelativeNumber(seq);
     const { data: existing } = await sb
       .from('reports')
       .select('id')
-      .eq('report_number', data)
+      .eq('report_number', formatted)
       .maybeSingle();
 
     if (!existing) {
-      return data;
+      return formatted;
     }
-    console.warn(`[Supabase RPC] El correlativo ${data} ya existe en reports. Consumiendo el siguiente...`);
+    console.warn(`[Supabase RPC] El correlativo ${formatted} ya existe en reports. Consumiendo el siguiente...`);
   }
+
+  throw new Error('No se pudo asignar un número correlativo único después de múltiples intentos.');
 }
 
 // ----------------------------------------------------------------------------

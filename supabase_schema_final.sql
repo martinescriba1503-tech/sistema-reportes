@@ -228,8 +228,8 @@ BEGIN
         RETURNING last_sequence INTO v_seq;
     END IF;
 
-    -- Formato estándar oficial: REP-AAAA-0001
-    v_report_number := v_prefix || '-' || v_year::TEXT || '-' || LPAD(v_seq::TEXT, 4, '0');
+    -- Formato correlativo secuencial de 5 dígitos: 00245
+    v_report_number := LPAD(v_seq::TEXT, 5, '0');
     RETURN v_report_number;
 END;
 $$;
@@ -244,7 +244,7 @@ GRANT EXECUTE ON FUNCTION public.generate_next_report_number(BOOLEAN) TO service
 -- 6. DATOS INICIALES SEMILLA (CATÁLOGO ORIGINAL INDUSTRAC S.A.C.)
 -- ----------------------------------------------------------------------------
 INSERT INTO public.report_counters (prefix, year, last_sequence, updated_at)
-VALUES ('REP', EXTRACT(YEAR FROM CURRENT_DATE)::INTEGER, 0, NOW())
+VALUES ('REP', EXTRACT(YEAR FROM CURRENT_DATE)::INTEGER, 244, NOW())
 ON CONFLICT (prefix, year) DO NOTHING;
 
 INSERT INTO public.maintenance_plans (id, all_tasks, default_plans, custom_model_plans, updated_at)
