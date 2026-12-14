@@ -478,25 +478,25 @@ class IndustracPdfGenerator {
       ],
       [
         { content: 'Vida Aceite:', styles: { fontStyle: 'bold' } },
-        { content: `${lives.oilLife || '0'} hrs` },
+        { content: `${lives.oilLife || '4000'} hrs` },
         { content: 'Presión de Carga:', styles: { fontStyle: 'bold' } },
         { content: `${regs.loadPressure || 'N/M'} bar` }
       ],
       [
         { content: 'Vida Filtro de Aceite:', styles: { fontStyle: 'bold' } },
-        { content: `${lives.oilFilterLife || '0'} hrs` },
+        { content: `${lives.oilFilterLife || '2000'} hrs` },
         { content: 'Presión de Descarga:', styles: { fontStyle: 'bold' } },
         { content: `${regs.unloadPressure || 'N/M'} bar` }
       ],
       [
         { content: 'Vida Filtro de Aire:', styles: { fontStyle: 'bold' } },
-        { content: `${lives.airFilterLife || '0'} hrs` },
+        { content: `${lives.airFilterLife || '2000'} hrs` },
         { content: 'Punto Ajuste VSD:', styles: { fontStyle: 'bold' } },
         { content: `${regs.vsdSetpoint || 'N/A'}` }
       ],
       [
         { content: 'Vida Filtro Separador:', styles: { fontStyle: 'bold' } },
-        { content: `${lives.separatorLife || '0'} hrs` },
+        { content: `${lives.separatorLife || '4000'} hrs` },
         { content: 'Número de Arranques:', styles: { fontStyle: 'bold' } },
         { content: `${regs.startsCount || '0'}` }
       ],

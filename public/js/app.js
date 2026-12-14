@@ -346,8 +346,8 @@ class IndustracApp {
       },
       // Step 5: Technical Parameters
       serviceLives: {
-        oilLife: '', oilFilterLife: '', airFilterLife: '',
-        separatorLife: '', motorGreaseLife: ''
+        oilLife: '4000', oilFilterLife: '2000', airFilterLife: '2000',
+        separatorLife: '4000', motorGreaseLife: ''
       },
       regulations: {
         loadPressure: '', unloadPressure: '', vsdSetpoint: '',
@@ -2158,10 +2158,10 @@ class IndustracApp {
     this.reportData.dryer.refrigerant = getValue('dryer-refrigerant');
 
     // Step 5
-    this.reportData.serviceLives.oilLife = getValue('life-oil');
-    this.reportData.serviceLives.oilFilterLife = getValue('life-oil-filter');
-    this.reportData.serviceLives.airFilterLife = getValue('life-air-filter');
-    this.reportData.serviceLives.separatorLife = getValue('life-separator');
+    this.reportData.serviceLives.oilLife = '4000';
+    this.reportData.serviceLives.oilFilterLife = '2000';
+    this.reportData.serviceLives.airFilterLife = '2000';
+    this.reportData.serviceLives.separatorLife = '4000';
     this.reportData.serviceLives.motorGreaseLife = getValue('life-grease');
 
     this.reportData.regulations.loadPressure = getValue('reg-load-press');
@@ -2313,10 +2313,17 @@ class IndustracApp {
     setVal('dryer-refrigerant', this.reportData.dryer.refrigerant);
 
     // Step 5
-    setVal('life-oil', this.reportData.serviceLives.oilLife);
-    setVal('life-oil-filter', this.reportData.serviceLives.oilFilterLife);
-    setVal('life-air-filter', this.reportData.serviceLives.airFilterLife);
-    setVal('life-separator', this.reportData.serviceLives.separatorLife);
+    this.reportData.serviceLives = {
+      ...(this.reportData.serviceLives || {}),
+      oilLife: '4000',
+      oilFilterLife: '2000',
+      airFilterLife: '2000',
+      separatorLife: '4000'
+    };
+    setVal('life-oil', '4000');
+    setVal('life-oil-filter', '2000');
+    setVal('life-air-filter', '2000');
+    setVal('life-separator', '4000');
     setVal('life-grease', this.reportData.serviceLives.motorGreaseLife);
 
     setVal('reg-load-press', this.reportData.regulations.loadPressure);
