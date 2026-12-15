@@ -642,15 +642,15 @@ async function updateReportDriveUrls(id, pdfDriveUrl, pdfDriveDownloadUrl) {
 // NUMERACIÓN ATÓMICA DE REPORTES MEDIANTE FUNCIÓN POSTGRESQL
 // ----------------------------------------------------------------------------
 
-const MIN_REPORT_SEQUENCE = 245;
+const MIN_REPORT_SEQUENCE = 237;
 
 function extractSequenceNumber(rawValue) {
   const match = String(rawValue || '').match(/(\d+)$/);
   return match ? parseInt(match[1], 10) : 0;
 }
 
-function formatCorrelativeNumber(seq) {
-  return String(seq).padStart(5, '0');
+function formatCorrelativeNumber(seq, year = new Date().getFullYear()) {
+  return `REP-${year}-${String(seq).padStart(4, '0')}`;
 }
 
 async function ensureMinimumCounterSequence(sb) {
@@ -678,6 +678,8 @@ async function ensureMinimumCounterSequence(sb) {
 
 async function getNextReportNumber(peekOnly = false) {
   const sb = getClientOrThrow();
+  const currentYear = new Date().getFullYear();
+
   if (peekOnly) {
     const { data, error } = await sb.rpc('generate_next_report_number', {
       peek_only: true
@@ -691,7 +693,7 @@ async function getNextReportNumber(peekOnly = false) {
       const targetBase = await ensureMinimumCounterSequence(sb);
       seq = targetBase + 1;
     }
-    return formatCorrelativeNumber(seq);
+    return formatCorrelativeNumber(seq, currentYear);
   }
 
   let attempts = 0;
@@ -711,7 +713,7 @@ async function getNextReportNumber(peekOnly = false) {
       continue;
     }
 
-    const formatted = formatCorrelativeNumber(seq);
+    const formatted = formatCorrelativeNumber(seq, currentYear);
     const { data: existing } = await sb
       .from('reports')
       .select('id')

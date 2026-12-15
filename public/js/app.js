@@ -521,10 +521,19 @@ class IndustracApp {
       if (e.target.value) this.applyEquipment(e.target.value);
     });
 
+    // Service Type changed -> Show/hide Tipo de Mantenimiento (solo Mantenimiento y Arranque inicial)
+    const serviceTypeSelect = document.getElementById('field-service-type');
+    serviceTypeSelect?.addEventListener('change', (e) => {
+      this.reportData.serviceType = e.target.value;
+      this.updateMaintenanceTypeVisibility(e.target.value, { applySuggestions: true });
+      this.triggerAutoSave();
+    });
+
     // Maintenance Type changed -> Suggest tasks & auto-load parts & autocomplete observations
     const maintTypeSelect = document.getElementById('maintenance-type-select');
     maintTypeSelect?.addEventListener('change', (e) => {
       this.reportData.maintenanceType = e.target.value;
+      this.lastSelectedMaintenanceType = e.target.value;
       this.updateOilVisibility(e.target.value);
       this.suggestMechanicalTasks(e.target.value);
       this.renderAutoLoadedPartsBox(e.target.value);
@@ -1490,15 +1499,16 @@ class IndustracApp {
     const cycle = eq.maintenanceCycle || eq.cycleType || 'ciclo_2000';
     this.filterMaintenanceTypeSelectByCycle(cycle);
 
-    // Auto-alinear el tipo de mantenimiento con el próximo plan recomendado del equipo si existe
+    // Auto-alinear el tipo de mantenimiento con el próximo plan recomendado del equipo si existe y aplica
     const recPlan = eq.nextMaintenance?.plan || eq.nextPlan;
-    if (recPlan) {
+    if (this.requiresMaintenanceType(this.reportData.serviceType) && recPlan) {
       const maintSelect = document.getElementById('maintenance-type-select');
       if (maintSelect) {
         const optionExists = Array.from(maintSelect.options).some(o => o.value === recPlan);
         if (optionExists) {
           maintSelect.value = recPlan;
           this.reportData.maintenanceType = recPlan;
+          this.lastSelectedMaintenanceType = recPlan;
           this.renderAutoLoadedPartsBox(recPlan);
         }
       }
@@ -1534,8 +1544,12 @@ class IndustracApp {
       if (infoEl) infoEl.textContent = `${eq.model} [${apiCodeVal}] • ${eq.client}${eq.location ? ` (${eq.location})` : ''}`;
     }
 
-    this.suggestMechanicalTasks(this.reportData.maintenanceType, eq.model);
-    this.handleHoursAutocomplete(this.reportData.maintenanceType, false);
+    if (this.requiresMaintenanceType(this.reportData.serviceType)) {
+      this.suggestMechanicalTasks(this.reportData.maintenanceType, eq.model);
+      this.handleHoursAutocomplete(this.reportData.maintenanceType, false);
+    } else {
+      this.suggestMechanicalTasks('No aplica', eq.model);
+    }
     this.showToast(`Datos vinculados: ${eq.model} [${apiCodeVal || 'DEMO'}] (${eq.client})`, 'success');
     this.triggerAutoSave();
   }
@@ -1608,14 +1622,71 @@ class IndustracApp {
     return normalized || type;
   }
 
+  requiresMaintenanceType(serviceType = this.reportData?.serviceType) {
+    const val = String(serviceType || '').trim().toLowerCase();
+    return !val || val === 'mantenimiento' || val === 'arranque inicial';
+  }
+
+  updateMaintenanceTypeVisibility(serviceType = this.reportData?.serviceType, { applySuggestions = false } = {}) {
+    const needsMaint = this.requiresMaintenanceType(serviceType);
+    const maintGroup = document.getElementById('group-maintenance-type');
+    const maintSelect = document.getElementById('maintenance-type-select');
+    const oilGroup = document.getElementById('oil-type-group');
+    const customOilGroup = document.getElementById('custom-oil-group');
+
+    if (needsMaint) {
+      if (maintGroup) maintGroup.style.display = '';
+      if (maintSelect) maintSelect.required = true;
+
+      let resolvedMaint = this.reportData.maintenanceType;
+      if (!resolvedMaint || resolvedMaint === 'No aplica') {
+        resolvedMaint = this.lastSelectedMaintenanceType || maintSelect?.value || 'Plan A — 2000 horas';
+      }
+      resolvedMaint = this.normalizeMaintenanceType(resolvedMaint);
+      this.reportData.maintenanceType = resolvedMaint;
+      this.lastSelectedMaintenanceType = resolvedMaint;
+
+      if (maintSelect) {
+        const exists = Array.from(maintSelect.options).some(o => o.value === resolvedMaint);
+        if (exists) maintSelect.value = resolvedMaint;
+      }
+
+      this.updateOilVisibility(resolvedMaint);
+
+      if (applySuggestions) {
+        this.suggestMechanicalTasks(resolvedMaint, this.reportData.model || null);
+        this.handleHoursAutocomplete(resolvedMaint, false);
+      }
+    } else {
+      if (this.reportData.maintenanceType && this.reportData.maintenanceType !== 'No aplica') {
+        this.lastSelectedMaintenanceType = this.reportData.maintenanceType;
+      }
+      if (maintGroup) maintGroup.style.display = 'none';
+      if (maintSelect) maintSelect.required = false;
+      this.reportData.maintenanceType = 'No aplica';
+
+      if (oilGroup) oilGroup.style.display = 'none';
+      if (customOilGroup) customOilGroup.style.display = 'none';
+      this.reportData.oilType = 'No aplica';
+      this.reportData.customOil = '';
+      if (this.reportData.oilQuantities) {
+        this.reportData.oilQuantities = { '20 L': 0, '5 L': 0 };
+      }
+
+      if (applySuggestions) {
+        this.suggestMechanicalTasks('No aplica', this.reportData.model || null);
+      }
+    }
+  }
+
   is2000HoursMaintenance(type) {
     if (!type) return false;
     const str = String(type).toLowerCase();
-    return str.includes('2000') || str.includes('plan a');
+    return str.includes('2000') || str.includes('plan a') || str === 'no aplica';
   }
 
   updateOilVisibility(maintenanceType) {
-    const is2000 = this.is2000HoursMaintenance(maintenanceType);
+    const is2000 = !this.requiresMaintenanceType(this.reportData?.serviceType) || this.is2000HoursMaintenance(maintenanceType);
     const oilGroup = document.getElementById('oil-type-group');
     const maintGroup = document.getElementById('group-maintenance-type');
     const customOilGroup = document.getElementById('custom-oil-group');
@@ -1682,7 +1753,8 @@ class IndustracApp {
   suggestMechanicalTasks(maintenanceType, model = null) {
     if (!this.plans || !this.plans.defaultPlans) return;
 
-    const resolvedKey = this.resolvePlanKey(maintenanceType);
+    const isNoMaint = !this.requiresMaintenanceType(this.reportData?.serviceType) || maintenanceType === 'No aplica';
+    const resolvedKey = isNoMaint ? 'No aplica' : this.resolvePlanKey(maintenanceType);
 
     // Auto-select oil presentation for Plan B and Plan C if not already configured
     if (resolvedKey.includes('4000') || resolvedKey.includes('8000')) {
@@ -1731,7 +1803,10 @@ class IndustracApp {
     if (alertEl) {
       const planObj = this.plans.defaultPlans[resolvedKey] || {};
       const autoItems = planObj.autoLoadItems || [];
-      if (autoItems.length > 0) {
+      if (resolvedKey === 'No aplica') {
+        const srv = this.reportData?.serviceType || 'Servicio';
+        alertEl.innerHTML = `<strong>${srv}</strong>: No aplica plan de mantenimiento programado. Marque libremente las tareas ejecutadas en campo si corresponde.`;
+      } else if (autoItems.length > 0) {
         alertEl.innerHTML = `<strong>${resolvedKey}</strong>: Carga automática de <strong>${autoItems.join(', ')}</strong> aplicada. Puede ajustar la ejecución según la realidad en campo.`;
       } else {
         alertEl.innerHTML = `Tareas recomendadas para <strong>${resolvedKey}</strong> aplicadas. Puede marcar o desmarcar libremente.`;
@@ -2103,19 +2178,25 @@ class IndustracApp {
     this.reportData.address = getValue('field-address');
     this.reportData.technician = getValue('field-technician');
     this.reportData.serviceType = getValue('field-service-type');
-    this.reportData.maintenanceType = getValue('maintenance-type-select');
+    if (!this.requiresMaintenanceType(this.reportData.serviceType)) {
+      this.reportData.maintenanceType = 'No aplica';
+      this.reportData.oilType = 'No aplica';
+      this.reportData.customOil = '';
+    } else {
+      this.reportData.maintenanceType = getValue('maintenance-type-select') || 'Plan A — 2000 horas';
+      if (this.is2000HoursMaintenance(this.reportData.maintenanceType)) {
+        this.reportData.oilType = 'No aplica';
+        this.reportData.customOil = '';
+      } else {
+        this.reportData.oilType = getValue('oil-type-select');
+        this.reportData.customOil = getValue('field-custom-oil');
+      }
+    }
     this.reportData.model = getValue('field-model');
     this.reportData.controller = getValue('field-controller');
     this.reportData.pressure = getValue('field-pressure');
     this.reportData.airflow = getValue('field-airflow');
     this.reportData.hourMeter = getValue('field-hourmeter');
-    if (this.is2000HoursMaintenance(this.reportData.maintenanceType)) {
-      this.reportData.oilType = 'No aplica';
-      this.reportData.customOil = '';
-    } else {
-      this.reportData.oilType = getValue('oil-type-select');
-      this.reportData.customOil = getValue('field-custom-oil');
-    }
     this.reportData.oilLevel = getValue('field-oil-level') || this.reportData.oilLevel || 'Alto';
 
     // Step 2
@@ -2235,9 +2316,16 @@ class IndustracApp {
     setVal('field-address', this.reportData.address);
     setVal('field-technician', this.reportData.technician);
     setVal('field-service-type', this.reportData.serviceType);
-    this.reportData.maintenanceType = this.normalizeMaintenanceType(this.reportData.maintenanceType);
-    setVal('maintenance-type-select', this.reportData.maintenanceType);
-    this.updateOilVisibility(this.reportData.maintenanceType);
+    if (!this.requiresMaintenanceType(this.reportData.serviceType)) {
+      this.reportData.maintenanceType = 'No aplica';
+      this.updateMaintenanceTypeVisibility(this.reportData.serviceType);
+    } else {
+      this.reportData.maintenanceType = this.normalizeMaintenanceType(
+        this.reportData.maintenanceType === 'No aplica' ? '' : this.reportData.maintenanceType
+      );
+      setVal('maintenance-type-select', this.reportData.maintenanceType);
+      this.updateMaintenanceTypeVisibility(this.reportData.serviceType);
+    }
     setVal('field-model', this.reportData.model);
     setVal('field-controller', this.reportData.controller);
     setVal('field-pressure', this.reportData.pressure);
@@ -2501,9 +2589,10 @@ class IndustracApp {
           <div class="review-row"><span class="label">Fecha:</span><span class="val">${this.reportData.date}</span></div>
           <div class="review-row"><span class="label">Técnico:</span><span class="val">${this.reportData.technician || 'Sin especificar'}</span></div>
           <div class="review-row"><span class="label">Compresor:</span><span class="val">${this.reportData.model || 'N/A'} (API/ID: ${this.reportData.apiCode || this.reportData.serialNumber || 'N/A'})</span></div>
-          <div class="review-row"><span class="label">Mantenimiento:</span><span class="val">${this.reportData.maintenanceType}</span></div>
+          <div class="review-row"><span class="label">Tipo de Servicio:</span><span class="val">${this.reportData.serviceType || 'Mantenimiento'}</span></div>
+          ${this.requiresMaintenanceType(this.reportData.serviceType) ? `<div class="review-row"><span class="label">Mantenimiento:</span><span class="val">${this.reportData.maintenanceType}</span></div>` : ''}
           <div class="review-row"><span class="label">Horómetro:</span><span class="val">${this.reportData.hourMeter || '0'} hrs</span></div>
-          <div class="review-row"><span class="label">Aceite:</span><span class="val">${this.is2000HoursMaintenance(this.reportData.maintenanceType) || this.reportData.oilType === 'No aplica' ? 'No aplica' : this.reportData.oilType}</span></div>
+          <div class="review-row"><span class="label">Aceite:</span><span class="val">${!this.requiresMaintenanceType(this.reportData.serviceType) || this.is2000HoursMaintenance(this.reportData.maintenanceType) || this.reportData.oilType === 'No aplica' ? 'No aplica' : this.reportData.oilType}</span></div>
           <div class="review-row">
             <span class="label">Nivel de Aceite:</span>
             <span class="val">
@@ -2599,7 +2688,7 @@ class IndustracApp {
 
     const client = sanitize(report.client) || 'CLIENTE';
     const model = sanitize(report.model) || 'MODELO';
-    const maint = sanitize(report.maintenanceType || report.serviceType) || 'MANTENIMIENTO';
+    const maint = sanitize(this.requiresMaintenanceType(report.serviceType) ? (report.maintenanceType || report.serviceType) : report.serviceType) || 'MANTENIMIENTO';
 
     let dateStr = '';
     if (report.date) {
@@ -2820,7 +2909,7 @@ class IndustracApp {
     const tabBtn = document.getElementById('btn-modal-open-tab');
     const iframe = document.getElementById('pdf-download-iframe');
 
-    const repNum = this.reportData.reportNumber || '00245';
+    const repNum = this.reportData.reportNumber || 'REP-2026-0237';
     const clientName = this.reportData.client || 'Sin Cliente';
 
     if (sub) {
@@ -2957,7 +3046,7 @@ class IndustracApp {
           <td>${rep.model || 'N/A'}</td>
           <td><code>${rep.apiCode || rep.serialNumber || 'N/A'}</code></td>
           <td>${rep.technician || 'N/A'}</td>
-          <td>${rep.maintenanceType || 'Plan A — 2000 horas'}</td>
+          <td>${rep.maintenanceType && rep.maintenanceType !== 'No aplica' ? rep.maintenanceType : (rep.serviceType || 'No aplica')}</td>
           <td><span class="badge ${badgeClass}">${rep.status}</span></td>
           <td>
             <div style="display: flex; gap: 0.35rem; align-items: center;">

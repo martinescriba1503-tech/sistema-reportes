@@ -650,16 +650,22 @@ async function applyReportToEquipmentHorometer(report) {
       (repNumber && h.reportNumber === repNumber)
     );
 
+    const serviceTypeLower = String(report.serviceType || '').trim().toLowerCase();
+    const isPreventiveMaint = !serviceTypeLower || serviceTypeLower === 'mantenimiento' || serviceTypeLower === 'arranque inicial';
+
     const histEntry = {
       id: existingIdx !== -1 ? eq.readingsHistory[existingIdx].id : `maint-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
       reportId: repId,
       date: repDate,
       hourMeter: validHour ? repHourMeter : currentEqHours,
       hours: validHour ? repHourMeter : currentEqHours,
-      type: 'mantenimiento',
-      plan: report.maintenanceType || 'Plan A — 2000 horas',
+      type: isPreventiveMaint ? 'mantenimiento' : 'reading',
+      serviceType: report.serviceType || 'Mantenimiento',
+      plan: isPreventiveMaint ? (report.maintenanceType || 'Plan A — 2000 horas') : '',
       reportNumber: repNumber,
-      notes: `Servicio técnico finalizado: ${report.maintenanceType || ''}`,
+      notes: isPreventiveMaint
+        ? `Servicio técnico finalizado: ${report.maintenanceType || ''}`
+        : `${report.serviceType || 'Servicio técnico'} finalizado (${repNumber})`,
       user: report.technician || 'Técnico INDUSTRAC',
       technician: report.technician || 'Técnico INDUSTRAC'
     };
@@ -682,15 +688,17 @@ async function applyReportToEquipmentHorometer(report) {
       .filter(h => (h.type === 'mantenimiento' || h.type === 'maintenance' || h.plan) && h.type !== 'reading')
       .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0) || (Number(b.hourMeter || 0) - Number(a.hourMeter || 0)));
 
-    const latestMaint = allMaints[0] || histEntry;
+    const latestMaint = allMaints[0] || (isPreventiveMaint ? histEntry : null);
 
-    eq.lastMaintenance = {
-      date: latestMaint.date,
-      hourMeter: Number(latestMaint.hourMeter || latestMaint.hours || 0),
-      plan: latestMaint.plan || report.maintenanceType || 'Plan A — 2000 horas',
-      reportNumber: latestMaint.reportNumber || repNumber,
-      notes: latestMaint.notes || `Reporte técnico ${repNumber} finalizado.`
-    };
+    if (latestMaint) {
+      eq.lastMaintenance = {
+        date: latestMaint.date,
+        hourMeter: Number(latestMaint.hourMeter || latestMaint.hours || 0),
+        plan: latestMaint.plan || report.maintenanceType || 'Plan A — 2000 horas',
+        reportNumber: latestMaint.reportNumber || repNumber,
+        notes: latestMaint.notes || `Reporte técnico ${repNumber} finalizado.`
+      };
+    }
 
     const allReadings = eq.readingsHistory.slice().sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
     if (allReadings.length > 0 && allReadings[0].date) {
@@ -718,7 +726,7 @@ async function applyReportToEquipmentHorometer(report) {
           date: histEntry.date,
           hour_meter: histEntry.hourMeter,
           hours: histEntry.hours,
-          type: 'mantenimiento',
+          type: histEntry.type,
           plan: histEntry.plan,
           report_number: histEntry.reportNumber,
           notes: histEntry.notes,

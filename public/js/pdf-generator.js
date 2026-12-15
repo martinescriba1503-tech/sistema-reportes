@@ -146,7 +146,7 @@ class IndustracPdfGenerator {
     // Número correlativo del reporte (reemplaza el antiguo cuadro de estado)
     const validReportNumber = (report.reportNumber && report.reportNumber !== 'AUTO')
       ? String(report.reportNumber).trim()
-      : '00245';
+      : 'REP-2026-0237';
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);
@@ -165,7 +165,9 @@ class IndustracPdfGenerator {
     currentY += 15;
 
     // --- SECCIÓN 1: DATOS GENERALES Y DEL EQUIPO ---
-    const is2000Maint = (report.maintenanceType || '').includes('2000') || /plan\s*a/i.test(report.maintenanceType || '');
+    const serviceTypeLower = String(report.serviceType || '').trim().toLowerCase();
+    const requiresMaintType = !serviceTypeLower || serviceTypeLower === 'mantenimiento' || serviceTypeLower === 'arranque inicial';
+    const is2000Maint = !requiresMaintType || (report.maintenanceType || '').includes('2000') || /plan\s*a/i.test(report.maintenanceType || '');
     let displayOilType = 'No aplica';
     if (!is2000Maint && report.oilType && report.oilType !== 'No aplica') {
       displayOilType = report.oilType === 'Otro' ? `Otro: ${report.customOil || ''}` : report.oilType;
@@ -186,9 +188,11 @@ class IndustracPdfGenerator {
       ],
       [
         { content: 'Tipo de Servicio:', styles: { fontStyle: 'bold', fillColor: this.colors.grayBg } },
-        { content: report.serviceType || 'Mantenimiento' },
-        { content: 'Tipo de Mantenimiento:', styles: { fontStyle: 'bold', fillColor: this.colors.grayBg } },
-        { content: report.maintenanceType || 'Plan A — 2000 horas' }
+        { content: report.serviceType || 'Mantenimiento', colSpan: requiresMaintType ? 1 : 3 },
+        ...(requiresMaintType ? [
+          { content: 'Tipo de Mantenimiento:', styles: { fontStyle: 'bold', fillColor: this.colors.grayBg } },
+          { content: report.maintenanceType || 'Plan A — 2000 horas' }
+        ] : [])
       ],
       [
         { content: 'Modelo del Compresor:', styles: { fontStyle: 'bold', fillColor: this.colors.grayBg } },
@@ -707,7 +711,7 @@ class IndustracPdfGenerator {
       doc.setFontSize(6.8);
       doc.setTextColor(...this.colors.textMuted);
       const emissionDate = report.date || (typeof getLocalDateString === 'function' ? getLocalDateString() : new Date().toLocaleDateString('en-CA'));
-      const validReportNumber = (report.reportNumber && report.reportNumber !== 'AUTO') ? report.reportNumber : '00245';
+      const validReportNumber = (report.reportNumber && report.reportNumber !== 'AUTO') ? report.reportNumber : 'REP-2026-0237';
       doc.text(
         `INDUSTRAC S.A.C. | Reporte N° ${validReportNumber} | Emisión: ${emissionDate}`,
         margin,
