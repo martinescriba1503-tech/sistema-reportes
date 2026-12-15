@@ -204,7 +204,7 @@ class IndustracPdfGenerator {
         { content: 'Controlador / Módulo:', styles: { fontStyle: 'bold', fillColor: this.colors.grayBg } },
         { content: report.controller || 'N/A' },
         { content: 'Horómetro Actual:', styles: { fontStyle: 'bold', fillColor: this.colors.grayBg } },
-        { content: `${report.hourMeter || '0'} hrs` }
+        { content: (report.hourMeter !== undefined && report.hourMeter !== null && String(report.hourMeter).trim() !== '') ? `${report.hourMeter} hrs` : 'N/A' }
       ],
       [
         { content: 'Presión Nominal / Setpoint:', styles: { fontStyle: 'bold', fillColor: this.colors.grayBg } },

@@ -773,15 +773,7 @@ class IndustracApp {
           this.showToast('Por favor ingrese al menos el nombre del Cliente.', 'warning');
           return;
         }
-        const rawHours = String(this.reportData.hourMeter || '').trim();
-        if (!rawHours || isNaN(Number(rawHours)) || Number(rawHours) < 0) {
-          this.showToast('El Horómetro Total es obligatorio. Por favor ingrese las horas actuales del equipo.', 'error');
-          const hInput = document.getElementById('field-hourmeter');
-          if (hInput) {
-            hInput.focus();
-            hInput.classList.add('input-error');
-            setTimeout(() => hInput.classList.remove('input-error'), 3000);
-          }
+        if (!this.validateHourMeterField()) {
           return;
         }
       }
@@ -1627,12 +1619,48 @@ class IndustracApp {
     return !val || val === 'mantenimiento' || val === 'arranque inicial';
   }
 
+  validateHourMeterField() {
+    const rawHours = String(this.reportData.hourMeter || '').trim();
+    const isRequired = this.requiresMaintenanceType(this.reportData.serviceType);
+
+    if (!rawHours) {
+      if (!isRequired) return true;
+      this.showToast('El Horómetro Total es obligatorio. Por favor ingrese las horas actuales del equipo.', 'error');
+    } else if (isNaN(Number(rawHours)) || Number(rawHours) < 0) {
+      this.showToast('El Horómetro Total debe ser un número válido mayor o igual a 0.', 'error');
+    } else {
+      return true;
+    }
+
+    const hInput = document.getElementById('field-hourmeter');
+    if (hInput) {
+      hInput.focus();
+      hInput.classList.add('input-error');
+      setTimeout(() => hInput.classList.remove('input-error'), 3000);
+    }
+    return false;
+  }
+
   updateMaintenanceTypeVisibility(serviceType = this.reportData?.serviceType, { applySuggestions = false } = {}) {
     const needsMaint = this.requiresMaintenanceType(serviceType);
     const maintGroup = document.getElementById('group-maintenance-type');
     const maintSelect = document.getElementById('maintenance-type-select');
     const oilGroup = document.getElementById('oil-type-group');
     const customOilGroup = document.getElementById('custom-oil-group');
+    const hourmeterInput = document.getElementById('field-hourmeter');
+    const hourmeterLabel = document.querySelector('label[for="field-hourmeter"]');
+    const hourmeterOptHint = document.getElementById('hourmeter-optional-hint');
+
+    if (hourmeterLabel) hourmeterLabel.classList.toggle('label-required', needsMaint);
+    if (hourmeterOptHint) hourmeterOptHint.style.display = needsMaint ? 'none' : 'inline';
+    if (hourmeterInput) {
+      hourmeterInput.required = needsMaint;
+      if (!needsMaint && hourmeterInput.placeholder === 'Ingrese horómetro actual...') {
+        hourmeterInput.placeholder = 'Opcional (ingrese si aplica)...';
+      } else if (needsMaint && hourmeterInput.placeholder === 'Opcional (ingrese si aplica)...') {
+        hourmeterInput.placeholder = 'Ingrese horómetro actual...';
+      }
+    }
 
     if (needsMaint) {
       if (maintGroup) maintGroup.style.display = '';
@@ -2591,7 +2619,7 @@ class IndustracApp {
           <div class="review-row"><span class="label">Compresor:</span><span class="val">${this.reportData.model || 'N/A'} (API/ID: ${this.reportData.apiCode || this.reportData.serialNumber || 'N/A'})</span></div>
           <div class="review-row"><span class="label">Tipo de Servicio:</span><span class="val">${this.reportData.serviceType || 'Mantenimiento'}</span></div>
           ${this.requiresMaintenanceType(this.reportData.serviceType) ? `<div class="review-row"><span class="label">Mantenimiento:</span><span class="val">${this.reportData.maintenanceType}</span></div>` : ''}
-          <div class="review-row"><span class="label">Horómetro:</span><span class="val">${this.reportData.hourMeter || '0'} hrs</span></div>
+          <div class="review-row"><span class="label">Horómetro:</span><span class="val">${String(this.reportData.hourMeter ?? '').trim() !== '' ? `${this.reportData.hourMeter} hrs` : 'No registrado'}</span></div>
           <div class="review-row"><span class="label">Aceite:</span><span class="val">${!this.requiresMaintenanceType(this.reportData.serviceType) || this.is2000HoursMaintenance(this.reportData.maintenanceType) || this.reportData.oilType === 'No aplica' ? 'No aplica' : this.reportData.oilType}</span></div>
           <div class="review-row">
             <span class="label">Nivel de Aceite:</span>
@@ -2723,17 +2751,9 @@ class IndustracApp {
       return;
     }
 
-    // Check mandatory hourMeter field
-    const rawHours = String(this.reportData.hourMeter || '').trim();
-    if (!rawHours || isNaN(Number(rawHours)) || Number(rawHours) < 0) {
-      this.showToast('El Horómetro Total es obligatorio y debe ser un número válido mayor o igual a 0.', 'error');
+    // Check hourMeter field (mandatory only for Mantenimiento & Arranque inicial)
+    if (!this.validateHourMeterField()) {
       this.goToStep(1);
-      const hInput = document.getElementById('field-hourmeter');
-      if (hInput) {
-        hInput.focus();
-        hInput.classList.add('input-error');
-        setTimeout(() => hInput.classList.remove('input-error'), 3000);
-      }
       return;
     }
 

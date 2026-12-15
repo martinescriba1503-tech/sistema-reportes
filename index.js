@@ -631,8 +631,16 @@ async function applyReportToEquipmentHorometer(report) {
     } else {
       eq = equipments[eqIdx];
     }
-    const repHourMeter = Number(report.hourMeter);
-    const validHour = !isNaN(repHourMeter) && repHourMeter >= 0;
+    const rawHourStr = report.hourMeter !== undefined && report.hourMeter !== null ? String(report.hourMeter).trim() : '';
+    const repHourMeter = rawHourStr !== '' ? Number(rawHourStr) : NaN;
+    const validHour = rawHourStr !== '' && !isNaN(repHourMeter) && repHourMeter >= 0;
+    const serviceTypeLower = String(report.serviceType || '').trim().toLowerCase();
+    const isPreventiveMaint = !serviceTypeLower || serviceTypeLower === 'mantenimiento' || serviceTypeLower === 'arranque inicial';
+
+    if (!isPreventiveMaint && !validHour) {
+      return { success: true, skippedHorometer: true, reason: 'Servicio sin lectura de horómetro.' };
+    }
+
     const currentEqHours = Number(eq.hourMeter) || Number(eq.hours) || 0;
     const repDate = report.date || new Date().toISOString().split('T')[0];
     const repNumber = report.reportNumber || '';
@@ -649,9 +657,6 @@ async function applyReportToEquipmentHorometer(report) {
       (repId && (h.reportId === repId || h.id === repId || h.id === `hist-boot-${repId}`)) ||
       (repNumber && h.reportNumber === repNumber)
     );
-
-    const serviceTypeLower = String(report.serviceType || '').trim().toLowerCase();
-    const isPreventiveMaint = !serviceTypeLower || serviceTypeLower === 'mantenimiento' || serviceTypeLower === 'arranque inicial';
 
     const histEntry = {
       id: existingIdx !== -1 ? eq.readingsHistory[existingIdx].id : `maint-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,

@@ -241,9 +241,9 @@ function toDbReport(rep) {
     pressure: rep.pressure || '',
     airflow: rep.airflow || '',
     hour_meter: (() => {
-      if (rep.hourMeter === undefined || rep.hourMeter === null || rep.hourMeter === '') return 0;
+      if (rep.hourMeter === undefined || rep.hourMeter === null || String(rep.hourMeter).trim() === '') return null;
       const parsed = parseFloat(String(rep.hourMeter).replace(/,/g, '').trim());
-      return isNaN(parsed) ? 0 : parsed;
+      return isNaN(parsed) ? null : parsed;
     })(),
     oil_type: rep.oilType || '',
     oil_quantities: rep.oilQuantities || {},
